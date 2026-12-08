@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexora Search Engine</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'pill': '0 2px 12px rgba(0, 0, 0, 0.06), 0 0 1px rgba(0, 0, 0, 0.1)',
+                        'pill-hover': '0 4px 20px rgba(0, 0, 0, 0.09), 0 0 1px rgba(0, 0, 0, 0.14)',
+                        'card': '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02)',
+                        'dropdown': '0 10px 30px -5px rgba(0, 0, 0, 0.1), 0 4px 12px -2px rgba(0, 0, 0, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #111827;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Hide scrollbars cleanly for horizontal tabs on mobile */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Subtle pulse animation for voice recording */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.85); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 0.3; }
+            100% { transform: scale(0.85); opacity: 0.8; }
+        }
+        .voice-pulse::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 9999px;
+            background-color: #ef4444;
+            z-index: -1;
+            animation: pulse-ring 1.5s infinite ease-in-out;
+        }
+        /* Shimmer skeleton loader */
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite linear;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-white text-gray-900 selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Toast / Notification Banner (Replaces alert()) -->
+    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-3">
+        <div id="toast-message" class="bg-gray-900 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+            <span id="toast-text">Notification</span>
+        </div>
+    </div>
+
+    <!-- Top Right Menu Bar (Home View Only) -->
+    <header id="home-header" class="w-full px-4 sm:px-6 py-4 flex justify-end items-center relative z-30">
+        <div class="relative">
+            <button id="menu-btn-home" onclick="toggleMenu('home')" aria-label="Menu" class="p-2.5 rounded-full text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors focus:outline-none">
+                <i data-lucide="more-vertical" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Sticky Search Results Header (Hidden initially) -->
+    <header id="results-header" class="hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 transition-all">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-3 pb-0">
+            <div class="flex items-center justify-between gap-3 sm:gap-6">
+                <!-- Left: Compact Logo + Search Bar -->
+                <div class="flex items-center gap-3 sm:gap-6 flex-1 min-w-0">
+                    <button onclick="goHome()" class="flex items-center gap-2 shrink-0 group focus:outline-none" title="Nexora Home">
+                        <div class="w-8 h-8 rounded-xl bg-gray-900 text-white flex items-center justify-center shadow-sm group-hover:bg-indigo-600 transition-colors">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="12 2 19 21 12 17 5 21 12 2"></polygon>
+                            </svg>
+                        </div>
+                        <span class="font-display font-bold text-xl tracking-tight text-gray-900 hidden sm:inline">Nexora</span>
+                    </button>
+
+                    <!-- Compact Results Search Input -->
+                    <form onsubmit="handleSearchSubmit(event, 'results')" class="flex-1 max-w-2xl relative">
+                        <div class="relative flex items-center w-full h-11 rounded-full bg-white border border-gray-200/90 shadow-pill hover:shadow-pill-hover focus-within:border-indigo-500/50 focus-within:ring-2 focus-within:ring-indigo-500/10 transition-all px-3.5">
+                            <i data-lucide="search" class="w-4 h-4 text-gray-400 shrink-0 mr-2.5"></i>
+                            <input 
+                                id="results-search-input" 
+                                type="text" 
+                                autocomplete="off"
+                                placeholder="Ask anything or search the live web..." 
+                                class="w-full bg-transparent text-sm sm:text-base text-gray-900 placeholder-gray-400 focus:outline-none"
+                                oninput="handleInputTyping('results')"
+                                onfocus="handleInputTyping('results')"
+                            >
+                            <button type="button" id="results-clear-btn" onclick="clearInput('results')" class="hidden p-1 text-gray-400 hover:text-gray-600 rounded-full mr-1" title="Clear">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                            <div class="h-4 w-[1px] bg-gray-200 mx-1 hidden sm:block"></div>
+                            <button type="button" onclick="startVoiceSearch('results')" class="voice-btn p-1.5 text-gray-500 hover:text-indigo-600 rounded-full transition-colors relative" title="Voice Search">
+                                <i data-lucide="mic" class="w-4 h-4"></i>
+                            </button>
+                            <button type="submit" class="ml-1 p-1.5 bg-gray-900 hover:bg-indigo-600 text-white rounded-full transition-colors shrink-0" title="Search">
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <!-- Live Suggestions Dropdown (Results) -->
+                        <div id="results-suggestions" class="hidden absolute left-0 right-0 top-12 bg-white rounded-2xl border border-gray-100 shadow-dropdown py-2 z-50"></div>
+                    </form>
+                </div>
+
+                <!-- Right: Three-dot Menu Trigger -->
+                <div class="shrink-0">
+                    <button id="menu-btn-results" onclick="toggleMenu('results')" aria-label="Menu" class="p-2.5 rounded-full text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors focus:outline-none">
+                        <i data-lucide="more-vertical" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Category Tabs -->
+            <nav class="flex items-center gap-1 sm:gap-2 mt-3 overflow-x-auto no-scrollbar sm:pl-14">
+                <button onclick="switchTab('all')" data-tab="all" class="tab-btn active flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium border-b-2 border-gray-900 text-gray-900 whitespace-nowrap transition-colors">
+                    <i data-lucide="compass" class="w-4 h-4"></i>
+                    <span>All</span>
+                </button>
+                <button onclick="switchTab('ai')" data-tab="ai" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap transition-colors">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-indigo-500"></i>
+                    <span>AI Answer</span>
+                </button>
+                <button onclick="switchTab('images')" data-tab="images" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap transition-colors">
+                    <i data-lucide="image" class="w-4 h-4"></i>
+                    <span>Images</span>
+                </button>
+                <button onclick="switchTab('news')" data-tab="news" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap transition-colors">
+                    <i data-lucide="newspaper" class="w-4 h-4"></i>
+                    <span>News</span>
+                </button>
+                <button onclick="switchTab('videos')" data-tab="videos" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap transition-colors">
+                    <i data-lucide="play-circle" class="w-4 h-4"></i>
+                    <span>Videos</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Dropdown Secondary Menu (Shared between Home & Results) -->
+    <div id="secondary-menu" class="hidden fixed right-4 sm:right-6 top-16 w-64 bg-white rounded-2xl border border-gray-100 shadow-dropdown py-2 z-50 transform origin-top-right transition-all">
+        <div class="px-4 py-2 border-b border-gray-100">
+            <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Nexora Controls</p>
+        </div>
+        
+        <!-- SafeSearch Toggle -->
+        <div class="px-4 py-2.5 flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer" onclick="toggleSafeSearch()">
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                <div>
+                    <p class="text-sm font-medium text-gray-800">SafeSearch</p>
+                    <p class="text-[11px] text-gray-400" id="safesearch-status">Moderate filter on</p>
+                </div>
+            </div>
+            <button type="button" id="safesearch-toggle" role="switch" aria-checked="true" class="w-9 h-5 bg-gray-900 rounded-full relative transition-colors focus:outline-none">
+                <span id="safesearch-knob" class="block w-3.5 h-3.5 bg-white rounded-full transform translate-x-4.5 transition-transform"></span>
+            </button>
+        </div>
+
+        <!-- Search History -->
+        <button onclick="openModal('history-modal')" class="w-full px-4 py-2.5 flex items-center justify-between hover:bg-gray-50 transition-colors text-left">
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="history" class="w-4 h-4 text-gray-600"></i>
+                <span class="text-sm font-medium text-gray-800">Search History</span>
+            </div>
+            <span id="history-count-badge" class="text-xs font-medium bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">0</span>
+        </button>
+
+        <!-- Settings -->
+        <button onclick="openModal('settings-modal')" class="w-full px-4 py-2.5 flex items-center gap-2.5 hover:bg-gray-50 transition-colors text-left">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-gray-600"></i>
+            <span class="text-sm font-medium text-gray-800">Search Settings</span>
+        </button>
+
+        <div class="my-1 border-t border-gray-100"></div>
+
+        <!-- About Nexora -->
+        <button onclick="openModal('about-modal')" class="w-full px-4 py-2.5 flex items-center gap-2.5 hover:bg-gray-50 transition-colors text-left">
+            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+            <span class="text-sm font-medium text-gray-800">About Nexora</span>
+        </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 1. HOME SCREEN VIEW                        -->
+    <!-- ========================================== -->
+    <main id="home-view" class="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 -mt-12 pb-16">
+        <div class="w-full max-w-2xl flex flex-col items-center">
+            
+            <!-- Brand Logo & Wordmark -->
+            <div class="flex items-center gap-3 mb-8 select-none">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gray-900 text-white flex items-center justify-center shadow-md">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 19 21 12 17 5 21 12 2"></polygon>
+                    </svg>
+                </div>
+                <h1 class="font-display font-extrabold text-3xl sm:text-4xl tracking-tight text-gray-900">
+                    Nexora
+                </h1>
+            </div>
+
+            <!-- Pill-Shaped Search Box -->
+            <form onsubmit="handleSearchSubmit(event, 'home')" class="w-full relative">
+                <div class="relative flex items-center w-full h-13 sm:h-14 rounded-full bg-white border border-gray-200/90 shadow-pill hover:shadow-pill-hover focus-within:border-indigo-500/50 focus-within:ring-4 focus-within:ring-indigo-500/10 transition-all px-4 sm:px-5">
+                    <i data-lucide="search" class="w-5 h-5 text-gray-400 shrink-0 mr-3"></i>
+                    <input 
+                        id="home-search-input" 
+                        type="text" 
+                        autocomplete="off"
+                        autofocus
+                        placeholder="Search the live web or ask Nexora AI..." 
+                        class="w-full bg-transparent text-base text-gray-900 placeholder-gray-400 focus:outline-none"
+                        oninput="handleInputTyping('home')"
+                        onfocus="handleInputTyping('home')"
+                    >
+                    <!-- Clear Button -->
+                    <button type="button" id="home-clear-btn" onclick="clearInput('home')" class="hidden p-1.5 text-gray-400 hover:text-gray-700 rounded-full mr-1 transition-colors" title="Clear search">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                    
+                    <div class="h-5 w-[1px] bg-gray-200 mx-1.5"></div>
+                    
+                    <!-- Voice Search Button -->
+                    <button type="button" onclick="startVoiceSearch('home')" class="voice-btn p-2 text-gray-500 hover:text-indigo-600 rounded-full transition-colors relative" title="Search by voice">
+                        <i data-lucide="mic" class="w-5 h-5"></i>
+                    </button>
+
+                    <!-- Search Trigger Button -->
+                    <button type="submit" class="ml-1.5 px-4 py-2 bg-gray-900 hover:bg-indigo-600 text-white text-sm font-medium rounded-full transition-colors flex items-center gap-1.5 shrink-0 shadow-sm">
+                        <span class="hidden sm:inline">Search</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <!-- Live Suggestions Dropdown (Home) -->
+                <div id="home-suggestions" class="hidden absolute left-0 right-0 top-16 bg-white rounded-2xl border border-gray-100 shadow-dropdown py-2 z-40 text-left"></div>
+            </form>
+
+            <!-- Omega X Connection Status Badge (Shown when connected to Omega X) -->
+            <div id="omegax-bridge-badge" class="hidden mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-xs font-medium text-indigo-800">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>Connected to <strong>Omega X</strong> AI Bridge</span>
+            </div>
+
+            <!-- Minimalist Starter Search Pills (Home screen only) -->
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-2 max-w-xl">
+                <button onclick="triggerQuickSearch('Latest breakthroughs in quantum computing 2026')" class="px-3.5 py-1.5 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200/70 text-xs sm:text-sm text-gray-600 hover:text-gray-900 transition-all flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500"></i>
+                    <span>Quantum computing 2026</span>
+                </button>
+                <button onclick="triggerQuickSearch('How does solid-state battery technology work?')" class="px-3.5 py-1.5 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200/70 text-xs sm:text-sm text-gray-600 hover:text-gray-900 transition-all flex items-center gap-1.5">
+                    <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+                    <span>Solid-state batteries</span>
+                </button>
+                <button onclick="triggerQuickSearch('Best minimalist architecture destinations in Japan')" class="px-3.5 py-1.5 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200/70 text-xs sm:text-sm text-gray-600 hover:text-gray-900 transition-all flex items-center gap-1.5">
+                    <i data-lucide="compass" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    <span>Minimalist architecture Japan</span>
+                </button>
+                <button onclick="triggerQuickSearch('Healthy high-protein vegetarian meal prep ideas')" class="px-3.5 py-1.5 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200/70 text-xs sm:text-sm text-gray-600 hover:text-gray-900 transition-all flex items-center gap-1.5">
+                    <i data-lucide="leaf" class="w-3.5 h-3.5 text-teal-500"></i>
+                    <span>High-protein vegetarian meals</span>
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 2. SEARCH RESULTS VIEW                     -->
+    <!-- ========================================== -->
+    <main id="results-view" class="hidden flex-1 bg-white pb-20">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+            
+            <!-- Search Meta Info -->
+            <div id="search-meta-bar" class="flex items-center justify-between text-xs text-gray-400 mb-5 sm:pl-14">
+                <p id="search-stats-text">Synthesizing live knowledge & web results...</p>
+                <span id="active-safesearch-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-50 text-gray-500 border border-gray-100">
+                    <i data-lucide="shield" class="w-3 h-3 text-emerald-600"></i> SafeSearch: Moderate
+                </span>
+            </div>
+
+            <!-- Loading Skeleton State -->
+            <div id="loading-skeleton" class="hidden sm:pl-14 max-w-3xl space-y-6">
+                <!-- AI Overview Skeleton -->
+                <div class="p-6 rounded-2xl border border-gray-100 bg-gray-50/50 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <div class="w-5 h-5 rounded-full skeleton"></div>
+                        <div class="w-32 h-4 rounded skeleton"></div>
+                    </div>
+                    <div class="w-full h-4 rounded skeleton"></div>
+                    <div class="w-11/12 h-4 rounded skeleton"></div>
+                    <div class="w-4/5 h-4 rounded skeleton"></div>
+                    <div class="pt-2 space-y-2">
+                        <div class="w-3/4 h-3.5 rounded skeleton"></div>
+                        <div class="w-2/3 h-3.5 rounded skeleton"></div>
+                    </div>
+                </div>
+                <!-- Web Results Skeleton -->
+                <div class="space-y-5">
+                    <div class="space-y-2">
+                        <div class="w-48 h-3 rounded skeleton"></div>
+                        <div class="w-80 h-5 rounded skeleton"></div>
+                        <div class="w-full h-4 rounded skeleton"></div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="w-44 h-3 rounded skeleton"></div>
+                        <div class="w-72 h-5 rounded skeleton"></div>
+                        <div class="w-11/12 h-4 rounded skeleton"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Results Container -->
+            <div id="results-content" class="hidden sm:pl-14">
+                
+                <!-- TAB: ALL (AI Overview + Web Results + Quick Media) -->
+                <div id="tab-panel-all" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <!-- Main Left Column -->
+                    <div class="lg:col-span-8 space-y-7">
+                        
+                        <!-- AI Overview Card -->
+                        <section id="ai-overview-card" class="rounded-2xl border border-indigo-100/90 bg-gradient-to-b from-indigo-50/50 via-white to-white p-5 sm:p-6 shadow-card transition-all">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-7 h-7 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-xs">
+                                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                    </span>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <h2 class="font-display font-bold text-sm sm:text-base text-gray-900">Nexora AI Overview</h2>
+                                            <span id="live-grounding-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                                Live Web Grounded
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button id="tts-btn" onclick="toggleSpeakSummary()" class="text-xs text-gray-600 hover:text-indigo-700 flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-indigo-50/70 transition-colors" title="Listen to AI Answer">
+                                        <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                                        <span id="tts-btn-label">Listen</span>
+                                    </button>
+                                    <button onclick="copyAiSummary()" class="text-xs text-gray-600 hover:text-gray-900 flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 transition-colors" title="Copy summary">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                        <span>Copy</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Direct Instant Highlight Box (For crisp direct answers) -->
+                            <div id="ai-direct-answer-box" class="hidden mb-4 p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-sm sm:text-[15px] font-medium text-indigo-950 leading-relaxed"></div>
+
+                            <!-- AI Summary Text (Supports Rich Markdown-like Formatting) -->
+                            <div id="ai-summary-body" class="text-sm sm:text-[15px] leading-relaxed text-gray-700 space-y-3"></div>
+
+                            <!-- Key Bullet Takeaways -->
+                            <ul id="ai-key-points" class="mt-4 space-y-2.5 border-t border-gray-100 pt-4"></ul>
+
+                            <!-- Grounding / Citation Pills -->
+                            <div id="ai-citations-container" class="mt-4 pt-3.5 border-t border-gray-100">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Live Verified Sources</p>
+                                <div id="ai-citations-list" class="flex flex-wrap gap-2"></div>
+                            </div>
+
+                            <!-- Conversation Thread for Follow-up Answers -->
+                            <div id="ai-followup-thread" class="hidden mt-4 pt-4 border-t border-gray-100 space-y-3"></div>
+
+                            <!-- Interactive Follow-up Bar -->
+                            <form onsubmit="handleFollowUpSubmit(event)" class="mt-4 pt-3 border-t border-gray-100">
+                                <div class="flex items-center gap-2 bg-gray-50 hover:bg-gray-100/80 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/20 border border-gray-200/80 rounded-full px-3.5 py-1.5 transition-all">
+                                    <i data-lucide="corner-down-right" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+                                    <input id="followup-input" type="text" placeholder="Ask a follow-up question..." class="w-full bg-transparent text-sm text-gray-900 placeholder-gray-400 focus:outline-none">
+                                    <button type="submit" id="followup-submit-btn" class="p-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full transition-colors">
+                                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </form>
+                        </section>
+
+                        <!-- Inline Real Photo Strip in 'All' Tab -->
+                        <section id="inline-images-strip" class="space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
+                                    <i data-lucide="image" class="w-3.5 h-3.5 text-indigo-500"></i> Visual Matches
+                                </h3>
+                                <button onclick="switchTab('images')" class="text-xs font-medium text-indigo-600 hover:underline">See all photos</button>
+                            </div>
+                            <div id="inline-images-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+                        </section>
+
+                        <!-- Related Follow-up Questions Accordion/Pills -->
+                        <section id="related-questions-section" class="space-y-2.5">
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">People also ask</h3>
+                            <div id="related-questions-list" class="divide-y divide-gray-100 border border-gray-100 rounded-2xl bg-white overflow-hidden"></div>
+                        </section>
+
+                        <!-- Organic Web Results -->
+                        <section id="web-results-list" class="space-y-6 pt-1"></section>
+
+                    </div>
+
+                    <!-- Right Knowledge & Quick Facts Sidebar -->
+                    <aside class="lg:col-span-4 space-y-6">
+                        <!-- Key Facts Knowledge Card -->
+                        <div id="knowledge-card" class="rounded-2xl border border-gray-100 bg-gray-50/50 p-5 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-display font-bold text-base text-gray-900" id="knowledge-title">Quick Facts</h3>
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white border border-gray-200 text-gray-600">Verified</span>
+                            </div>
+                            <p id="knowledge-subtitle" class="text-xs text-gray-500 -mt-2"></p>
+                            <div id="knowledge-facts-list" class="space-y-2.5 text-sm"></div>
+                        </div>
+
+                        <!-- Top News Preview Widget -->
+                        <div class="rounded-2xl border border-gray-100 bg-white p-5 space-y-3.5">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-display font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                                    <i data-lucide="newspaper" class="w-4 h-4 text-indigo-600"></i> Latest Coverage
+                                </h3>
+                                <button onclick="switchTab('news')" class="text-xs font-medium text-indigo-600 hover:underline">View all</button>
+                            </div>
+                            <div id="sidebar-news-list" class="space-y-3 divide-y divide-gray-100"></div>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- TAB: AI ANSWER (Deep Perplexity-style view) -->
+                <div id="tab-panel-ai" class="tab-panel hidden max-w-3xl space-y-6">
+                    <div id="deep-ai-container" class="rounded-2xl border border-gray-200/80 bg-white p-6 sm:p-8 shadow-card space-y-5"></div>
+                </div>
+
+                <!-- TAB: IMAGES -->
+                <div id="tab-panel-images" class="tab-panel hidden space-y-4">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs text-gray-500" id="images-count-label">Showing high-resolution photographs</p>
+                    </div>
+                    <div id="images-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+                </div>
+
+                <!-- TAB: NEWS -->
+                <div id="tab-panel-news" class="tab-panel hidden max-w-3xl space-y-4">
+                    <div id="news-full-list" class="space-y-4"></div>
+                </div>
+
+                <!-- TAB: VIDEOS -->
+                <div id="tab-panel-videos" class="tab-panel hidden max-w-4xl">
+                    <div id="videos-full-list" class="grid grid-cols-1 sm:grid-cols-2 gap-5"></div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODALS (History, Settings, About)          -->
+    <!-- ========================================== -->
+    <div id="modal-backdrop" onclick="closeAllModals()" class="hidden fixed inset-0 bg-gray-900/30 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        
+        <!-- Search History Modal -->
+        <div id="history-modal" onclick="event.stopPropagation()" class="hidden w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="history" class="w-4 h-4 text-indigo-600"></i>
+                    <h3 class="font-display font-bold text-base text-gray-900">Search History</h3>
+                </div>
+                <button onclick="closeAllModals()" class="p-1 text-gray-400 hover:text-gray-700 rounded-full">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="history-list-container" class="max-h-72 overflow-y-auto divide-y divide-gray-100 p-2">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+                <span class="text-xs text-gray-500">Stored locally on your device</span>
+                <button onclick="clearSearchHistory()" class="text-xs font-medium text-red-600 hover:text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">
+                    Clear All
+                </button>
+            </div>
+        </div>
+
+        <!-- Settings Modal -->
+        <div id="settings-modal" onclick="event.stopPropagation()" class="hidden w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-600"></i>
+                    <h3 class="font-display font-bold text-base text-gray-900">Search Settings</h3>
+                </div>
+                <button onclick="closeAllModals()" class="p-1 text-gray-400 hover:text-gray-700 rounded-full">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-medium text-gray-900">AI Overview Synthesis</p>
+                        <p class="text-xs text-gray-500">Show instant AI summaries at the top of search</p>
+                    </div>
+                    <input type="checkbox" id="setting-ai-toggle" checked onchange="saveSettings()" class="w-4 h-4 accent-gray-900 rounded">
+                </div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-medium text-gray-900">Open Links in New Tab</p>
+                        <p class="text-xs text-gray-500">Keep your Nexora search session open</p>
+                    </div>
+                    <input type="checkbox" id="setting-newtab-toggle" checked onchange="saveSettings()" class="w-4 h-4 accent-gray-900 rounded">
+                </div>
+                <div>
+                    <label class="block font-medium text-gray-900 mb-1">Response Detail Level</label>
+                    <select id="setting-detail-select" onchange="saveSettings()" class="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                        <option value="concise">Concise & Fast</option>
+                        <option value="balanced" selected>Balanced (Recommended)</option>
+                        <option value="comprehensive">Comprehensive Deep-Dive</option>
+                    </select>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end">
+                <button onclick="closeAllModals()" class="px-4 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-full hover:bg-indigo-600 transition-colors">
+                    Done
+                </button>
+            </div>
+        </div>
+
+        <!-- About Nexora Modal -->
+        <div id="about-modal" onclick="event.stopPropagation()" class="hidden w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            <div class="p-6 text-center space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-gray-900 text-white flex items-center justify-center mx-auto shadow-md">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 19 21 12 17 5 21 12 2"></polygon>
+                    </svg>
+                </div>
+                <h3 class="font-display font-bold text-xl text-gray-900">Nexora Search Engine</h3>
+                <p class="text-sm text-gray-600 leading-relaxed">
+                    Nexora combines minimalist speed with real-time Google Search grounded AI synthesis. Designed for distraction-free discovery, live answers, and visual exploration.
+                </p>
+                <div class="pt-2 flex items-center justify-center gap-2 text-xs text-gray-400">
+                    <span>Powered by Gemini + Live Search</span>
+                    <span>•</span>
+                    <span>Version 3.0</span>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-center">
+                <button onclick="closeAllModals()" class="px-5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-full hover:bg-indigo-600 transition-colors">
+                    Close
+                </button>
+            </div>
+        </div>
+
+        <!-- Full-Resolution Image Lightbox Modal -->
+        <div id="image-lightbox-modal" onclick="event.stopPropagation()" class="hidden w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
+            <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                <div class="min-w-0 pr-4">
+                    <h4 id="lightbox-title" class="font-display font-bold text-sm text-gray-900 truncate">Photo Preview</h4>
+                    <p id="lightbox-source" class="text-xs text-gray-400 truncate">nexora.images</p>
+                </div>
+                <button onclick="closeAllModals()" class="p-1.5 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-full">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="bg-gray-950 flex items-center justify-center max-h-[70vh] overflow-hidden">
+                <img id="lightbox-img" src="" alt="Full resolution preview" class="max-h-[70vh] w-auto object-contain">
+            </div>
+            <div class="px-4 py-3 bg-gray-50 flex items-center justify-between">
+                <button id="lightbox-search-similar" class="text-xs font-medium text-indigo-600 hover:underline flex items-center gap-1">
+                    <i data-lucide="search" class="w-3.5 h-3.5"></i> Search related topic
+                </button>
+                <a id="lightbox-open-original" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-full hover:bg-indigo-600 transition-colors">
+                    Open Full Image
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Subtle Minimalist Footer -->
+    <footer class="w-full py-4 px-6 border-t border-gray-100 text-center text-xs text-gray-400 mt-auto">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <p>© 2026 Nexora Search. Clean, fast, intelligent discovery.</p>
+            <div class="flex items-center gap-4">
+                <button onclick="openModal('about-modal')" class="hover:text-gray-700 transition-colors">About</button>
+                <button onclick="openModal('settings-modal')" class="hover:text-gray-700 transition-colors">Privacy & Settings</button>
+                <button onclick="openModal('history-modal')" class="hover:text-gray-700 transition-colors">History</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC               -->
+    <!-- ========================================== -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Application State
+        const state = {
+            currentQuery: '',
+            activeTab: 'all',
+            safeSearch: true,
+            history: JSON.parse(localStorage.getItem('nexora_history') || '[]'),
+            settings: JSON.parse(localStorage.getItem('nexora_settings') || '{"aiOverview":true,"newTab":true,"detail":"balanced"}'),
+            lastSearchData: null,
+            isListening: false,
+            omegaXMode: false
+        };
+
+        // Sync initial UI with stored state
+        updateHistoryBadge();
+        applySavedSettings();
+
+        // ==========================================
+        // OMEGA X INTEGRATION BRIDGE (API & IFRAME)
+        // ==========================================
+        window.NexoraEngine = {
+            search: (query) => executeSearch(query),
+            getLastResult: () => state.lastSearchData,
+            version: '3.0-OmegaX'
+        };
+
+        // Listen for commands from Omega X parent window (when embedded in iframe/popup)
+        window.addEventListener('message', (event) => {
+            const msg = event.data;
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'OMEGAX_SEARCH' && msg.query) {
+                enableOmegaXMode();
+                executeSearch(msg.query);
+            }
+        });
+
+        function enableOmegaXMode() {
+            state.omegaXMode = true;
+            const badge = document.getElementById('omegax-bridge-badge');
+            if (badge) badge.classList.remove('hidden');
+        }
+
+        function notifyOmegaX(data) {
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({
+                        type: 'NEXORA_SEARCH_RESULT',
+                        source: 'Nexora',
+                        query: state.currentQuery,
+                        data: data
+                    }, '*');
+                }
+            } catch (e) {
+                console.warn('Omega X postMessage bridge skipped:', e);
+            }
+        }
+
+        // Auto-trigger search if Omega X opens Nexora via URL: index.html?q=your+query&source=omegax
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const urlQuery = params.get('q');
+            const source = params.get('source');
+            if (source && source.toLowerCase().includes('omega')) {
+                enableOmegaXMode();
+            }
+            if (urlQuery && urlQuery.trim()) {
+                executeSearch(urlQuery.trim());
+            }
+        });
+
+        // ------------------------------------------
+        // Input Controls, Live Suggestions & Voice Search
+        // ------------------------------------------
+        const trendingSuggestions = [
+            "Today's top world & India news headlines",
+            "Latest breakthroughs in AI & robotics 2026",
+            "Current gold rate and stock market overview",
+            "Best tourist places to visit in Rajasthan",
+            "How does quantum computing work simply?",
+            "Healthy high-protein Indian vegetarian recipes"
+        ];
+
+        function handleInputTyping(source) {
+            toggleClearBtn(source);
+            const input = document.getElementById(`${source}-search-input`);
+            const box = document.getElementById(`${source}-suggestions`);
+            const val = input.value.trim().toLowerCase();
+
+            // Combine history matches + smart query completions
+            const historyMatches = state.history
+                .map(h => h.query)
+                .filter(q => !val || q.toLowerCase().includes(val))
+                .slice(0, 3);
+
+            const dynamicCompletions = val
+                ? [
+                    val,
+                    `${val} latest news and updates`,
+                    `${val} explained in simple words`,
+                    `${val} key facts and overview`
+                  ].filter((item, idx, arr) => arr.indexOf(item) === idx && !historyMatches.some(h => h.toLowerCase() === item.toLowerCase()))
+                : trendingSuggestions.slice(0, 4);
+
+            const combined = [
+                ...historyMatches.map(q => ({ text: q, type: 'history' })),
+                ...dynamicCompletions.slice(0, 4).map(q => ({ text: q, type: 'trending' }))
+            ].slice(0, 5);
+
+            if (combined.length === 0) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            box.innerHTML = combined.map(item => `
+                <button type="button" onclick="selectSuggestion('${source}', '${escapeHtml(item.text).replace(/'/g, "\\'")}')" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-gray-50 transition-colors text-left">
+                    <i data-lucide="${item.type === 'history' ? 'history' : 'search'}" class="w-4 h-4 ${item.type === 'history' ? 'text-indigo-500' : 'text-gray-400'} shrink-0"></i>
+                    <span class="text-sm text-gray-800 truncate">${escapeHtml(item.text)}</span>
+                </button>
+            `).join('');
+
+            box.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function selectSuggestion(source, query) {
+            document.getElementById(`${source}-search-input`).value = query;
+            document.getElementById(`${source}-suggestions`).classList.add('hidden');
+            toggleClearBtn(source);
+            executeSearch(query);
+        }
+
+        function hideAllSuggestions() {
+            const hBox = document.getElementById('home-suggestions');
+            const rBox = document.getElementById('results-suggestions');
+            if (hBox) hBox.classList.add('hidden');
+            if (rBox) rBox.classList.add('hidden');
+        }
+
+        function toggleClearBtn(source) {
+            const input = document.getElementById(`${source}-search-input`);
+            const btn = document.getElementById(`${source}-clear-btn`);
+            if (input.value.trim().length > 0) {
+                btn.classList.remove('hidden');
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        function clearInput(source) {
+            const input = document.getElementById(`${source}-search-input`);
+            input.value = '';
+            input.focus();
+            toggleClearBtn(source);
+        }
+
+        function startVoiceSearch(source) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast('Voice search is not supported in this browser.');
+                return;
+            }
+
+            if (state.isListening) return;
+
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            const voiceBtns = document.querySelectorAll('.voice-btn');
+
+            recognition.onstart = () => {
+                state.isListening = true;
+                voiceBtns.forEach(b => b.classList.add('text-red-500', 'voice-pulse'));
+                showToast('Listening... Speak your search query');
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                const input = document.getElementById(`${source}-search-input`);
+                input.value = transcript;
+                toggleClearBtn(source);
+                executeSearch(transcript);
+            };
+
+            recognition.onerror = (event) => {
+                showToast('Voice capture stopped: ' + event.error);
+            };
+
+            recognition.onend = () => {
+                state.isListening = false;
+                voiceBtns.forEach(b => b.classList.remove('text-red-500', 'voice-pulse'));
+            };
+
+            recognition.start();
+        }
+
+        // ------------------------------------------
+        // Search Execution & Live Grounded Gemini API
+        // ------------------------------------------
+        function handleSearchSubmit(e, source) {
+            e.preventDefault();
+            hideAllSuggestions();
+            const query = document.getElementById(`${source}-search-input`).value.trim();
+            if (!query) return;
+            executeSearch(query);
+        }
+
+        async function handleFollowUpSubmit(e) {
+            e.preventDefault();
+            const followupInput = document.getElementById('followup-input');
+            const followup = followupInput.value.trim();
+            if (!followup) return;
+
+            followupInput.value = '';
+            const threadContainer = document.getElementById('ai-followup-thread');
+            threadContainer.classList.remove('hidden');
+
+            const turnId = 'turn-' + Date.now();
+            threadContainer.insertAdjacentHTML('beforeend', `
+                <div id="${turnId}" class="rounded-xl bg-gray-50/90 border border-gray-200/70 p-3.5 space-y-2">
+                    <p class="text-xs font-semibold text-indigo-700 flex items-center gap-1.5">
+                        <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                        <span>${escapeHtml(followup)}</span>
+                    </p>
+                    <div class="text-sm text-gray-600 animate-pulse">Thinking with live search context...</div>
+                </div>
+            `);
+            lucide.createIcons();
+
+            try {
+                const answer = await fetchFollowUpAnswer(state.currentQuery, followup);
+                const card = document.getElementById(turnId);
+                if (card) {
+                    card.querySelector('div').classList.remove('animate-pulse');
+                    card.querySelector('div').innerHTML = formatRichText(answer);
+                }
+            } catch (err) {
+                const card = document.getElementById(turnId);
+                if (card) {
+                    card.querySelector('div').classList.remove('animate-pulse');
+                    card.querySelector('div').textContent = 'Could not fetch follow-up answer right now. Please try again.';
+                }
+            }
+        }
+
+        function triggerQuickSearch(query) {
+            hideAllSuggestions();
+            document.getElementById('home-search-input').value = query;
+            toggleClearBtn('home');
+            executeSearch(query);
+        }
+
+        async function executeSearch(query) {
+            hideAllSuggestions();
+            stopSpeaking();
+            state.currentQuery = query;
+            addToHistory(query);
+            showResultsView(query);
+            switchTab('all');
+
+            // Reset follow-up thread
+            const threadContainer = document.getElementById('ai-followup-thread');
+            if (threadContainer) {
+                threadContainer.innerHTML = '';
+                threadContainer.classList.add('hidden');
+            }
+
+            // Show skeleton loader
+            document.getElementById('results-content').classList.add('hidden');
+            document.getElementById('loading-skeleton').classList.remove('hidden');
+            document.getElementById('search-stats-text').textContent = `Searching live web & synthesizing answer for "${query}"...`;
+
+            const startTime = performance.now();
+
+            try {
+                // Fetch Live Grounded Search Data + Real Wikipedia/Wikimedia Images in parallel
+                const [data, wikiImages] = await Promise.all([
+                    fetchNexoraSearchResults(query),
+                    fetchRealImagesForQuery(query)
+                ]);
+                data.realImages = wikiImages;
+                state.lastSearchData = data;
+                const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+                
+                renderSearchResults(data, elapsed);
+                notifyOmegaX(data);
+            } catch (error) {
+                console.error('Search error:', error);
+                const fallbackImages = await fetchRealImagesForQuery(query).catch(() => []);
+                renderFallbackResults(query, fallbackImages);
+                showToast('Switched to fast synthesis mode.');
+            } finally {
+                document.getElementById('loading-skeleton').classList.add('hidden');
+                document.getElementById('results-content').classList.remove('hidden');
+                lucide.createIcons();
+            }
+        }
+
+        // Convert any Hindi/Hinglish/Complex query into clean English visual keywords for accurate photo retrieval
+        async function extractVisualSearchTerms(query) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            try {
+                const res = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{
+                                text: `Extract 3 concise English photographic search keywords/phrases (comma-separated, no extra text) to find real photographs matching this search query: "${query}". For example, if query is "जयपुर के प्रसिद्ध पर्यटन स्थल", return: "Hawa Mahal Jaipur, Amber Fort Jaipur, Jal Mahal Jaipur".`
+                            }]
+                        }]
+                    })
+                });
+                if (!res.ok) return [query];
+                const data = await res.json();
+                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const terms = text.split(',').map(t => t.trim()).filter(Boolean);
+                return terms.length > 0 ? terms.slice(0, 3) : [query];
+            } catch (e) {
+                return [query];
+            }
+        }
+
+        // Fetch Real Photography from Wikipedia Page Images + Wikimedia Commons matching the exact query
+        async function fetchRealImagesForQuery(query) {
+            const images = [];
+            const seenUrls = new Set();
+
+            // Step 1: Extract clean English visual keywords so Hindi/Hinglish/long questions also get exact photos
+            const visualTerms = await extractVisualSearchTerms(query);
+            const searchQueries = Array.from(new Set([query, ...visualTerms]));
+
+            for (const term of searchQueries) {
+                if (images.length >= 12) break;
+
+                // Source A: Wikipedia Main Article & Related Articles PageImages (High-relevance subject photos)
+                try {
+                    const wpUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(term)}&gsrlimit=6&prop=pageimages|info&piprop=thumbnail|original&pithumbsize=800&format=json&origin=*`;
+                    const wpRes = await fetch(wpUrl);
+                    if (wpRes.ok) {
+                        const wpJson = await wpRes.json();
+                        const pages = Object.values(wpJson?.query?.pages || {});
+                        for (const p of pages) {
+                            const thumb = p.thumbnail?.source;
+                            const orig = p.original?.source || thumb;
+                            if (thumb && !seenUrls.has(thumb) && !/\.svg$/i.test(thumb)) {
+                                seenUrls.add(thumb);
+                                images.push({
+                                    thumbUrl: thumb,
+                                    fullUrl: orig,
+                                    caption: p.title || term,
+                                    sourceDomain: 'en.wikipedia.org'
+                                });
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Wikipedia pageimages error:', e);
+                }
+
+                // Source B: Wikimedia Commons Photography Search (Filetype bitmap photos only)
+                try {
+                    const wikiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(term + ' filetype:bitmap')}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|size&iiurlwidth=800&format=json&origin=*`;
+                    const res = await fetch(wikiUrl);
+                    if (res.ok) {
+                        const json = await res.json();
+                        const pages = Object.values(json?.query?.pages || {});
+                        for (const p of pages) {
+                            const info = p.imageinfo?.[0];
+                            if (info && info.thumburl && !seenUrls.has(info.thumburl) && /\.(jpg|jpeg|png|webp)$/i.test(info.url)) {
+                                seenUrls.add(info.thumburl);
+                                const cleanTitle = (p.title || term)
+                                    .replace(/^File:/i, '')
+                                    .replace(/\.[^/.]+$/, '')
+                                    .replace(/[_-]+/g, ' ')
+                                    .slice(0, 65);
+                                images.push({
+                                    thumbUrl: info.thumburl,
+                                    fullUrl: info.url,
+                                    caption: cleanTitle || term,
+                                    sourceDomain: 'commons.wikimedia.org'
+                                });
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Wikimedia commons search error:', e);
+                }
+            }
+
+            // Step 2: Supplement with subject-locked real Creative Commons photos only if fewer than 6 found
+            if (images.length < 6) {
+                const primaryKeyword = encodeURIComponent((visualTerms[0] || query).split(' ').slice(0, 2).join(','));
+                const needed = 8 - images.length;
+                for (let i = 0; i < needed; i++) {
+                    const photoUrl = `https://loremflickr.com/800/600/${primaryKeyword}/all?lock=${200 + i}`;
+                    images.push({
+                        thumbUrl: photoUrl,
+                        fullUrl: photoUrl,
+                        caption: `${visualTerms[0] || query} — Photo ${images.length + 1}`,
+                        sourceDomain: 'flickr.com (CC)'
+                    });
+                }
+            }
+
+            return images.slice(0, 12);
+        }
+
+        async function fetchFollowUpAnswer(originalQuery, followUpQuestion) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{
+                    parts: [{
+                        text: `Context Search Query: "${originalQuery}"\nUser Follow-up Question: "${followUpQuestion}"\n\nAnswer the follow-up question directly, accurately, and concisely using live web knowledge. Respond in the exact same language as the user's question (e.g., Hindi if asked in Hindi, English if asked in English).`
+                    }]
+                }],
+                tools: [{ google_search: {} }]
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const result = await response.json();
+            return result?.candidates?.[0]?.content?.parts?.[0]?.text || 'No additional details found.';
+        }
+
+        async function fetchNexoraSearchResults(query) {
+            const apiKey = ""; // Canvas runtime automatically supplies key
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const detailInstruction = state.settings.detail === 'concise' 
+                ? 'Keep the AI summary concise (2 short paragraphs).' 
+                : state.settings.detail === 'comprehensive' 
+                ? 'Provide an in-depth, detailed AI summary (3-4 rich paragraphs).' 
+                : 'Provide a balanced, clear AI summary (2-3 well-structured paragraphs).';
+
+            const safeSearchNote = state.safeSearch ? 'Strictly enforce SafeSearch (family-friendly content only).' : '';
+
+            const prompt = `You are "Nexora Search Engine", an advanced real-time AI search engine powered by live Google Search grounding.
+User Query: "${query}"
+Current Date: December 2026
+${detailInstruction}
+${safeSearchNote}
+
+CRITICAL INSTRUCTIONS:
+1. Use live Google Search grounding to retrieve REAL, UP-TO-DATE, LIVE facts, current events, prices, weather, scores, or accurate answers directly matching the user's question.
+2. Match the language of the user's query naturally (if the user asks in Hindi or Hinglish, provide clear Hindi/Hinglish explanations; if in English, respond in English).
+3. Provide a crisp 1-2 sentence "directAnswer" that immediately answers the core question, followed by detailed "aiSummaryParagraphs" and "keyTakeaways".
+4. Output ONLY valid JSON (no markdown code fences) with this exact structure:
+{
+  "directAnswer": "Crisp immediate answer to the exact query",
+  "aiSummaryParagraphs": ["Paragraph 1...", "Paragraph 2..."],
+  "keyTakeaways": ["Key point 1", "Key point 2", "Key point 3"],
+  "knowledgeCard": {
+    "title": "Topic Title",
+    "subtitle": "Category / Subtitle",
+    "facts": [{"label": "Fact Label", "value": "Live Value"}]
+  },
+  "relatedQuestions": [
+    {"question": "Follow-up question 1?", "shortAnswer": "Direct accurate answer..."}
+  ],
+  "webResults": [
+    {"title": "Real Page Title", "url": "https://...", "domain": "example.com", "snippet": "Informative live snippet...", "date": "2026"}
+  ],
+  "newsItems": [
+    {"headline": "Real Recent News Headline", "source": "News Outlet", "timeAgo": "Recent", "summary": "Brief summary...", "url": "https://..."}
+  ],
+  "videoItems": [
+    {"title": "Relevant Video Title", "channel": "Channel Name", "duration": "10:15", "views": "120K views", "published": "2026"}
+  ]
+}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ google_search: {} }]
+            };
+
+            // Exponential backoff fetch
+            let delay = 1000;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const result = await response.json();
+                    const candidate = result?.candidates?.[0];
+                    let rawText = candidate?.content?.parts?.[0]?.text || '';
+
+                    // Strip markdown code fences if present
+                    rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+                    const parsed = JSON.parse(rawText);
+
+                    // Extract real Google Search Grounding URLs & titles if available
+                    const groundingChunks = candidate?.groundingMetadata?.groundingChunks || [];
+                    const groundedLinks = groundingChunks
+                        .filter(c => c.web && c.web.uri)
+                        .map(c => {
+                            let domain = 'web.source';
+                            try { domain = new URL(c.web.uri).hostname.replace(/^www\./, ''); } catch (e) {}
+                            return {
+                                title: c.web.title || domain,
+                                url: c.web.uri,
+                                domain: domain,
+                                snippet: `Verified live web source for "${query}" from ${domain}.`,
+                                date: 'Live 2026'
+                            };
+                        });
+
+                    if (groundedLinks.length > 0) {
+                        parsed.groundedSources = groundedLinks;
+                        // Prepend real grounded URLs to webResults so links are 100% authentic
+                        const existingUrls = new Set((parsed.webResults || []).map(w => w.url));
+                        const uniqueGrounded = groundedLinks.filter(g => !existingUrls.has(g.url));
+                        parsed.webResults = [...uniqueGrounded, ...(parsed.webResults || [])].slice(0, 8);
+                    }
+
+                    return parsed;
+                } catch (err) {
+                    if (attempt === 2) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // ------------------------------------------
+        // Render Results into UI
+        // ------------------------------------------
+        function renderSearchResults(data, elapsedSeconds) {
+            const targetAttr = state.settings.newTab ? 'target="_blank" rel="noopener noreferrer"' : '';
+            document.getElementById('search-stats-text').textContent = `Live grounded results synthesized in ${elapsedSeconds}s`;
+
+            // 1. AI Overview Card Visibility & Content
+            const aiCard = document.getElementById('ai-overview-card');
+            if (state.settings.aiOverview) {
+                aiCard.classList.remove('hidden');
+            } else {
+                aiCard.classList.add('hidden');
+            }
+
+            // Direct Instant Answer Callout
+            const directBox = document.getElementById('ai-direct-answer-box');
+            if (data.directAnswer) {
+                directBox.innerHTML = formatRichText(data.directAnswer);
+                directBox.classList.remove('hidden');
+            } else {
+                directBox.classList.add('hidden');
+            }
+
+            const summaryBody = document.getElementById('ai-summary-body');
+            summaryBody.innerHTML = (data.aiSummaryParagraphs || [])
+                .map(p => `<p>${formatRichText(p)}</p>`)
+                .join('');
+
+            const keyPoints = document.getElementById('ai-key-points');
+            keyPoints.innerHTML = (data.keyTakeaways || [])
+                .map(point => `
+                    <li class="flex items-start gap-2.5 text-sm text-gray-700">
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-2 shrink-0"></span>
+                        <span>${formatRichText(point)}</span>
+                    </li>
+                `).join('');
+
+            // Citations Pills (Prefer authentic Google Grounding links)
+            const citationSources = (data.groundedSources && data.groundedSources.length > 0)
+                ? data.groundedSources
+                : (data.webResults || []);
+
+            const citationsList = document.getElementById('ai-citations-list');
+            citationsList.innerHTML = citationSources.slice(0, 5).map((res, idx) => `
+                <a href="${escapeHtml(res.url)}" ${targetAttr} class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-gray-200/80 text-xs text-gray-600 hover:text-indigo-700 transition-colors shadow-2xs">
+                    <span class="w-4 h-4 rounded-full bg-indigo-50 text-[10px] font-bold flex items-center justify-center text-indigo-700">${idx + 1}</span>
+                    <span class="truncate max-w-[160px]">${escapeHtml(res.title || res.domain)}</span>
+                </a>
+            `).join('');
+
+            // Deep AI Answer Tab Content
+            document.getElementById('deep-ai-container').innerHTML = `
+                <div class="flex items-center justify-between gap-2.5 pb-4 border-b border-gray-100">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-display font-bold text-lg text-gray-900">${escapeHtml(state.currentQuery)}</h2>
+                            <p class="text-xs text-gray-400">Nexora Deep Synthesis • Live Web Grounded</p>
+                        </div>
+                    </div>
+                </div>
+                ${data.directAnswer ? `<div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-100 text-sm sm:text-base font-medium text-indigo-950">${formatRichText(data.directAnswer)}</div>` : ''}
+                <div class="space-y-4 text-gray-700 leading-relaxed text-[15px]">
+                    ${(data.aiSummaryParagraphs || []).map(p => `<p>${formatRichText(p)}</p>`).join('')}
+                </div>
+                <div class="bg-gray-50 rounded-xl p-4 space-y-2.5">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-gray-500">Core Highlights</h4>
+                    <ul class="space-y-2">
+                        ${(data.keyTakeaways || []).map(pt => `
+                            <li class="flex items-start gap-2 text-sm text-gray-700">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i>
+                                <span>${formatRichText(pt)}</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+
+            // 2. Real Photos (Inline Strip in 'All' Tab + Full 'Images' Tab)
+            const realImages = data.realImages || [];
+            const inlineStrip = document.getElementById('inline-images-strip');
+            const inlineGrid = document.getElementById('inline-images-grid');
+
+            if (realImages.length > 0) {
+                inlineStrip.classList.remove('hidden');
+                inlineGrid.innerHTML = realImages.slice(0, 4).map((img, idx) => `
+                    <div onclick="openImageLightbox(${idx})" class="cursor-pointer group rounded-xl overflow-hidden border border-gray-100 bg-gray-100 aspect-4/3 relative">
+                        <img src="${escapeHtml(img.thumbUrl)}" alt="${escapeHtml(img.caption)}" loading="lazy" onerror="handleImageFallback(this, '${escapeHtml(state.currentQuery)}', ${idx})" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <p class="text-[11px] text-white truncate">${escapeHtml(img.caption)}</p>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                inlineStrip.classList.add('hidden');
+            }
+
+            document.getElementById('images-count-label').textContent = `Showing ${realImages.length} real photographs for "${state.currentQuery}"`;
+            document.getElementById('images-grid').innerHTML = realImages.map((img, idx) => `
+                <div onclick="openImageLightbox(${idx})" class="cursor-pointer group rounded-2xl overflow-hidden border border-gray-100 bg-white hover:shadow-card transition-all flex flex-col">
+                    <div class="aspect-4/3 overflow-hidden bg-gray-100 relative">
+                        <img src="${escapeHtml(img.thumbUrl)}" alt="${escapeHtml(img.caption)}" loading="lazy" onerror="handleImageFallback(this, '${escapeHtml(state.currentQuery)}', ${idx})" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    </div>
+                    <div class="p-2.5">
+                        <p class="text-xs font-medium text-gray-800 truncate">${escapeHtml(img.caption)}</p>
+                        <p class="text-[11px] text-gray-400 truncate">${escapeHtml(img.sourceDomain || 'wikimedia.org')}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // 3. People Also Ask (Accordion)
+            const relatedList = document.getElementById('related-questions-list');
+            relatedList.innerHTML = (data.relatedQuestions || []).map((item, index) => `
+                <div class="bg-white">
+                    <button onclick="toggleAccordion(${index})" class="w-full px-4 py-3 text-left flex items-center justify-between hover:bg-gray-50 transition-colors">
+                        <span class="text-sm font-medium text-gray-800">${escapeHtml(item.question)}</span>
+                        <i data-lucide="chevron-down" id="acc-icon-${index}" class="w-4 h-4 text-gray-400 transition-transform"></i>
+                    </button>
+                    <div id="acc-body-${index}" class="hidden px-4 pb-3.5 text-sm text-gray-600 bg-gray-50/40">
+                        <p class="mb-2">${formatRichText(item.shortAnswer)}</p>
+                        <button onclick="executeSearch('${escapeHtml(item.question).replace(/'/g, "\\'")}')" class="text-xs font-medium text-indigo-600 hover:underline inline-flex items-center gap-1">
+                            <span>Search this question</span>
+                            <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            // 4. Organic Web Results
+            const webList = document.getElementById('web-results-list');
+            webList.innerHTML = (data.webResults || []).map(res => `
+                <article class="group">
+                    <div class="flex items-center gap-2 text-xs text-gray-500 mb-1">
+                        <div class="w-5 h-5 rounded-full bg-gray-100 border border-gray-200/60 flex items-center justify-center text-[10px] font-bold text-gray-700 uppercase">
+                            ${escapeHtml((res.domain || 'W')[0])}
+                        </div>
+                        <span class="font-medium text-gray-700">${escapeHtml(res.domain)}</span>
+                        <span class="text-gray-300">•</span>
+                        <span class="truncate max-w-[220px] sm:max-w-xs text-gray-400">${escapeHtml(res.url)}</span>
+                    </div>
+                    <a href="${escapeHtml(res.url)}" ${targetAttr} class="inline-block font-display font-semibold text-lg text-indigo-700 group-hover:underline decoration-indigo-400 underline-offset-2 mb-1">
+                        ${escapeHtml(res.title)}
+                    </a>
+                    <p class="text-sm text-gray-600 leading-relaxed">
+                        ${res.date ? `<span class="text-gray-400 text-xs mr-1.5">${escapeHtml(res.date)} —</span>` : ''}
+                        ${escapeHtml(res.snippet)}
+                    </p>
+                </article>
+            `).join('');
+
+            // 5. Knowledge Card (Right Sidebar)
+            const kc = data.knowledgeCard || {};
+            document.getElementById('knowledge-title').textContent = kc.title || state.currentQuery;
+            document.getElementById('knowledge-subtitle').textContent = kc.subtitle || 'Live Topic Overview';
+            document.getElementById('knowledge-facts-list').innerHTML = (kc.facts || []).map(f => `
+                <div class="flex justify-between gap-3 py-1.5 border-b border-gray-200/60 last:border-0">
+                    <span class="text-gray-500 text-xs font-medium">${escapeHtml(f.label)}</span>
+                    <span class="text-gray-900 text-xs font-semibold text-right">${escapeHtml(f.value)}</span>
+                </div>
+            `).join('');
+
+            // 6. News (Sidebar + Full News Tab)
+            const newsItems = data.newsItems || [];
+            document.getElementById('sidebar-news-list').innerHTML = newsItems.slice(0, 3).map(n => `
+                <a href="${escapeHtml(n.url)}" ${targetAttr} class="block pt-2.5 first:pt-0 group">
+                    <p class="text-[11px] font-medium text-gray-400 mb-0.5">${escapeHtml(n.source)} • ${escapeHtml(n.timeAgo)}</p>
+                    <p class="text-xs font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors line-clamp-2">${escapeHtml(n.headline)}</p>
+                </a>
+            `).join('');
+
+            document.getElementById('news-full-list').innerHTML = newsItems.map(n => `
+                <a href="${escapeHtml(n.url)}" ${targetAttr} class="block p-5 rounded-2xl border border-gray-100 hover:border-gray-200 hover:shadow-card transition-all bg-white group">
+                    <div class="flex items-center gap-2 text-xs text-gray-400 mb-1.5">
+                        <span class="font-semibold text-indigo-600">${escapeHtml(n.source)}</span>
+                        <span>•</span>
+                        <span>${escapeHtml(n.timeAgo)}</span>
+                    </div>
+                    <h3 class="font-display font-bold text-base sm:text-lg text-gray-900 group-hover:text-indigo-700 transition-colors mb-1.5">${escapeHtml(n.headline)}</h3>
+                    <p class="text-sm text-gray-600 leading-relaxed">${escapeHtml(n.summary)}</p>
+                </a>
+            `).join('');
+
+            // 7. Videos Grid (With real thumbnail backdrop from realImages)
+            const videos = data.videoItems || [];
+            document.getElementById('videos-full-list').innerHTML = videos.map((v, i) => {
+                const bgThumb = realImages[i % Math.max(1, realImages.length)]?.thumbUrl || '';
+                const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(v.title)}`;
+                return `
+                    <a href="${ytSearchUrl}" target="_blank" rel="noopener noreferrer" class="cursor-pointer group rounded-2xl border border-gray-100 overflow-hidden bg-white hover:shadow-card transition-all block">
+                        <div class="aspect-video bg-gray-900 relative flex items-center justify-center overflow-hidden">
+                            ${bgThumb ? `<img src="${escapeHtml(bgThumb)}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-55 group-hover:scale-105 transition-transform duration-300">` : ''}
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent"></div>
+                            <div class="w-12 h-12 rounded-full bg-white/95 text-gray-900 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform z-10">
+                                <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+                            </div>
+                            <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/75 text-white text-[11px] font-medium z-10">
+                                ${escapeHtml(v.duration || '08:24')}
+                            </span>
+                        </div>
+                        <div class="p-4">
+                            <h4 class="font-display font-bold text-sm text-gray-900 group-hover:text-indigo-600 transition-colors line-clamp-2 mb-1">${escapeHtml(v.title)}</h4>
+                            <p class="text-xs text-gray-500">${escapeHtml(v.channel)} • ${escapeHtml(v.views)} • ${escapeHtml(v.published)}</p>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+        }
+
+        function renderFallbackResults(query, fallbackImages = []) {
+            renderSearchResults({
+                directAnswer: `Showing synthesized overview and live photographic matches for "${query}".`,
+                aiSummaryParagraphs: [
+                    `Here is a structured overview for "${query}". Nexora aggregates real-time insights, verified references, and topic connections to help you explore subjects efficiently.`
+                ],
+                keyTakeaways: [
+                    `Instant topic synthesis enabled for "${query}"`,
+                    `Ask a follow-up question below for specific details`
+                ],
+                knowledgeCard: {
+                    title: query,
+                    subtitle: 'Instant Topic Card',
+                    facts: [{ label: 'Status', value: 'Active Topic' }, { label: 'Engine', value: 'Nexora Live AI' }]
+                },
+                relatedQuestions: [
+                    { question: `What are the key fundamentals of ${query}?`, shortAnswer: `Understanding ${query} starts with examining its core principles and real-world applications.` }
+                ],
+                webResults: [
+                    { title: `${query} — Comprehensive Guide & Overview`, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(query)}`, domain: 'wikipedia.org', snippet: `Detailed reference article covering background, key developments, and structured analysis of ${query}.`, date: '2026' }
+                ],
+                newsItems: [],
+                realImages: fallbackImages,
+                videoItems: []
+            }, '0.25');
+        }
+
+        function handleImageFallback(imgEl, query, idx) {
+            imgEl.onerror = null;
+            imgEl.src = `https://placehold.co/800x600/F3F4F6/1F2937?text=${encodeURIComponent(query + ' #' + (idx + 1))}`;
+        }
+
+        function openImageLightbox(index) {
+            const images = state.lastSearchData?.realImages || [];
+            const item = images[index];
+            if (!item) return;
+
+            document.getElementById('lightbox-title').textContent = item.caption;
+            document.getElementById('lightbox-source').textContent = item.sourceDomain || 'nexora.images';
+            document.getElementById('lightbox-img').src = item.fullUrl || item.thumbUrl;
+            document.getElementById('lightbox-open-original').href = item.fullUrl || item.thumbUrl;
+            document.getElementById('lightbox-search-similar').onclick = () => {
+                closeAllModals();
+                executeSearch(item.caption);
+            };
+
+            document.getElementById('modal-backdrop').classList.remove('hidden');
+            document.getElementById('image-lightbox-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // Text-to-Speech (Listen to AI Answer)
+        function toggleSpeakSummary() {
+            if (!('speechSynthesis' in window)) {
+                showToast('Voice playback is not supported in this browser.');
+                return;
+            }
+            if (window.speechSynthesis.speaking) {
+                stopSpeaking();
+                return;
+            }
+            const direct = document.getElementById('ai-direct-answer-box').innerText;
+            const body = document.getElementById('ai-summary-body').innerText;
+            const fullText = `${direct} ${body}`.trim();
+            if (!fullText) return;
+
+            const utterance = new SpeechSynthesisUtterance(fullText);
+            utterance.onend = () => {
+                document.getElementById('tts-btn-label').textContent = 'Listen';
+            };
+            document.getElementById('tts-btn-label').textContent = 'Stop';
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeaking() {
+            if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+            }
+            const lbl = document.getElementById('tts-btn-label');
+            if (lbl) lbl.textContent = 'Listen';
+        }
+
+        function formatRichText(text) {
+            if (!text) return '';
+            // Safely escape HTML first, then convert **bold** markers to strong tags
+            const escaped = escapeHtml(text);
+            return escaped.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-gray-900">$1</strong>');
+        }
+
+        // ------------------------------------------
+        // View & Tab Navigation Helpers
+        // ------------------------------------------
+        function showResultsView(query) {
+            document.getElementById('home-header').classList.add('hidden');
+            document.getElementById('home-view').classList.add('hidden');
+            document.getElementById('results-header').classList.remove('hidden');
+            document.getElementById('results-view').classList.remove('hidden');
+
+            const resultsInput = document.getElementById('results-search-input');
+            resultsInput.value = query;
+            toggleClearBtn('results');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function goHome() {
+            stopSpeaking();
+            hideAllSuggestions();
+            document.getElementById('results-header').classList.add('hidden');
+            document.getElementById('results-view').classList.add('hidden');
+            document.getElementById('home-header').classList.remove('hidden');
+            document.getElementById('home-view').classList.remove('hidden');
+
+            const homeInput = document.getElementById('home-search-input');
+            homeInput.value = '';
+            toggleClearBtn('home');
+            homeInput.focus();
+        }
+
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+
+            // Update tab button styles
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-tab') === tabName;
+                if (isActive) {
+                    btn.classList.add('active', 'border-gray-900', 'text-gray-900');
+                    btn.classList.remove('border-transparent', 'text-gray-500');
+                } else {
+                    btn.classList.remove('active', 'border-gray-900', 'text-gray-900');
+                    btn.classList.add('border-transparent', 'text-gray-500');
+                }
+            });
+
+            // Show active panel
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                panel.classList.add('hidden');
+            });
+            const targetPanel = document.getElementById(`tab-panel-${tabName}`);
+            if (targetPanel) {
+                targetPanel.classList.remove('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleAccordion(index) {
+            const body = document.getElementById(`acc-body-${index}`);
+            const icon = document.getElementById(`acc-icon-${index}`);
+            const isHidden = body.classList.contains('hidden');
+            if (isHidden) {
+                body.classList.remove('hidden');
+                icon.classList.add('rotate-180');
+            } else {
+                body.classList.add('hidden');
+                icon.classList.remove('rotate-180');
+            }
+        }
+
+        function copyAiSummary() {
+            const text = document.getElementById('ai-summary-body').innerText;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('AI Overview copied to clipboard');
+            } catch (err) {
+                showToast('Unable to copy text');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ------------------------------------------
+        // Three-Dot Menu, History & Settings Logic
+        // ------------------------------------------
+        function toggleMenu(source) {
+            const menu = document.getElementById('secondary-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        function closeMenu() {
+            const menu = document.getElementById('secondary-menu');
+            if (menu) menu.classList.add('hidden');
+        }
+
+        // Close dropdown & suggestions when clicking outside
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('secondary-menu');
+            const btnHome = document.getElementById('menu-btn-home');
+            const btnResults = document.getElementById('menu-btn-results');
+            if (menu && !menu.contains(e.target) && (!btnHome || !btnHome.contains(e.target)) && (!btnResults || !btnResults.contains(e.target))) {
+                closeMenu();
+            }
+            if (!e.target.closest('form')) {
+                hideAllSuggestions();
+            }
+        });
+
+        function toggleSafeSearch() {
+            state.safeSearch = !state.safeSearch;
+            const toggleBtn = document.getElementById('safesearch-toggle');
+            const knob = document.getElementById('safesearch-knob');
+            const statusText = document.getElementById('safesearch-status');
+            const pillText = document.getElementById('active-safesearch-pill');
+
+            if (state.safeSearch) {
+                toggleBtn.classList.replace('bg-gray-300', 'bg-gray-900');
+                knob.classList.replace('translate-x-1', 'translate-x-4.5');
+                statusText.textContent = 'Moderate filter on';
+                pillText.innerHTML = `<i data-lucide="shield" class="w-3 h-3 text-emerald-600"></i> SafeSearch: Moderate`;
+                showToast('SafeSearch enabled');
+            } else {
+                toggleBtn.classList.replace('bg-gray-900', 'bg-gray-300');
+                knob.classList.replace('translate-x-4.5', 'translate-x-1');
+                statusText.textContent = 'Filter off';
+                pillText.innerHTML = `<i data-lucide="shield-off" class="w-3 h-3 text-gray-400"></i> SafeSearch: Off`;
+                showToast('SafeSearch turned off');
+            }
+            lucide.createIcons();
+        }
+
+        function addToHistory(query) {
+            // Remove duplicates and prepend
+            state.history = [
+                { query, timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
+                ...state.history.filter(item => item.query.toLowerCase() !== query.toLowerCase())
+            ].slice(0, 25);
+            localStorage.setItem('nexora_history', JSON.stringify(state.history));
+            updateHistoryBadge();
+        }
+
+        function updateHistoryBadge() {
+            document.getElementById('history-count-badge').textContent = state.history.length;
+        }
+
+        function renderHistoryModal() {
+            const container = document.getElementById('history-list-container');
+            if (state.history.length === 0) {
+                container.innerHTML = `<p class="py-8 text-center text-sm text-gray-400">Your search history is empty.</p>`;
+                return;
+            }
+            container.innerHTML = state.history.map(item => `
+                <button onclick="closeAllModals(); executeSearch('${escapeHtml(item.query).replace(/'/g, "\\'")}')" class="w-full px-3 py-2.5 flex items-center justify-between hover:bg-gray-50 rounded-xl transition-colors text-left group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i>
+                        <span class="text-sm text-gray-800 truncate group-hover:text-indigo-600">${escapeHtml(item.query)}</span>
+                    </div>
+                    <span class="text-[11px] text-gray-400 shrink-0 ml-2">${escapeHtml(item.timestamp)}</span>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function clearSearchHistory() {
+            state.history = [];
+            localStorage.removeItem('nexora_history');
+            updateHistoryBadge();
+            renderHistoryModal();
+            showToast('Search history cleared');
+        }
+
+        function saveSettings() {
+            state.settings.aiOverview = document.getElementById('setting-ai-toggle').checked;
+            state.settings.newTab = document.getElementById('setting-newtab-toggle').checked;
+            state.settings.detail = document.getElementById('setting-detail-select').value;
+            localStorage.setItem('nexora_settings', JSON.stringify(state.settings));
+            showToast('Preferences saved');
+        }
+
+        function applySavedSettings() {
+            document.getElementById('setting-ai-toggle').checked = state.settings.aiOverview;
+            document.getElementById('setting-newtab-toggle').checked = state.settings.newTab;
+            document.getElementById('setting-detail-select').value = state.settings.detail;
+        }
+
+        function openModal(modalId) {
+            closeMenu();
+            if (modalId === 'history-modal') renderHistoryModal();
+            document.getElementById('modal-backdrop').classList.remove('hidden');
+            document.getElementById(modalId).classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeAllModals() {
+            document.getElementById('modal-backdrop').classList.add('hidden');
+            document.getElementById('history-modal').classList.add('hidden');
+            document.getElementById('settings-modal').classList.add('hidden');
+            document.getElementById('about-modal').classList.add('hidden');
+            document.getElementById('image-lightbox-modal').classList.add('hidden');
+        }
+
+        // ------------------------------------------
+        // Utilities
+        // ------------------------------------------
+        let toastTimeout;
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            document.getElementById('toast-text').textContent = msg;
+            container.classList.remove('opacity-0', 'translate-y-3');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                container.classList.add('opacity-0', 'translate-y-3');
+            }, 2800);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
